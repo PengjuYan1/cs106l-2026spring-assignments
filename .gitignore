@@ -1,0 +1,22 @@
+# C/C++ build outputs
+main
+main.exe
+a.out
+*.out
+*.o
+*.exe
+
+# Python / autograder generated environments
+__pycache__/
+*.py[cod]
+pyvenv.cfg
+bin/
+lib/
+lib64
+include/
+
+# OS / downloaded metadata
+.DS_Store
+*.Zone.Identifier
+*:Zone.Identifier
+
