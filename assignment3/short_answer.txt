@@ -1,11 +1,8 @@
-Before submitting this file, make sure that there are no more TODO
-placeholders remaining in the file (and remove this comment too).
-
 Make a Class
 ------------
 
 Q1. What’s const-correctness and why is it important?
-A1. TODO
+A1. Const-correctness means marking functions and parameters as const when they should not modify object state. It is important because it lets the compiler enforce read-only behavior, makes interfaces clearer, and allows functions to be called on const objects or const references safely.
 
 Q2. Is your class const-correct? How do you know?
-A2. TODO
+A2. Yes. The getter functions getTopic, getMinutes, and isCompleted are marked const because they only read private fields and do not modify the StudySession object. The private helper isValidMinutes is also const because validating a value does not change the object state, while mutating functions such as setMinutes, markCompleted, and renameTopic are intentionally not const.
