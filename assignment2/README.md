@@ -4,6 +4,174 @@
 
 # Assignment 2: Marriage Pact
 
+## 我的实现记录
+
+完成日期：2026-07-14
+
+本次作业主要练习了 Lecture 5 和 Lecture 6 的内容：
+
+- `std::unordered_set`
+- `std::queue`
+- iterator 遍历容器
+- pointer 保存容器中元素的地址
+- `const std::string*`
+- `std::ifstream` 和 `std::getline`
+- 返回值、引用、局部变量生命周期
+
+### 实现思路
+
+`get_applicants` 负责读取 `students.txt`，把每一行学生姓名放入 `std::unordered_set<std::string>`：
+
+```cpp
+std::unordered_set<std::string> get_applicants(const std::string& filename) {
+  std::ifstream file(filename);
+  std::unordered_set<std::string> names;
+  std::string name;
+
+  while (getline(file, name)) {
+    if (!name.empty()) {
+      names.insert(name);
+    }
+  }
+
+  return names;
+}
+```
+
+这里选择 `unordered_set`，因为本题不要求按照姓名排序，只需要保存所有唯一申请者，并在后面遍历和查找。
+
+`get_initials` 用来从姓名中取 initials：
+
+```text
+Pengju Yan -> PY
+Alice Bob  -> AB
+```
+
+`find_matches` 遍历所有学生，如果某个学生的 initials 和 `kYourName` 一样，就把这个学生在 set 中的地址放进 `std::queue<const std::string*>`。
+
+关键写法：
+
+```cpp
+p.push(&(*it));
+```
+
+这里：
+
+```text
+it     是 iterator，表示当前元素的位置
+*it    是当前元素，也就是 std::string
+&(*it) 是当前元素的地址，类型是 const std::string*
+```
+
+`get_match` 从 queue 中选出一个最终匹配对象。我这里先跳过前一半候选人，然后取当前队首：
+
+```cpp
+size_t skip = matches.size() / 2;
+
+for (size_t i = 0; i < skip; ++i) {
+  matches.pop();
+}
+
+return *matches.front();
+```
+
+如果 queue 为空，则返回题目要求的：
+
+```text
+NO MATCHES FOUND.
+```
+
+### 遇到的问题和解决方案
+
+1. `get_applicants` 不能返回局部变量引用
+
+错误方向：
+
+```cpp
+std::unordered_set<std::string>& get_applicants(...)
+```
+
+函数里的 `names` 是局部变量，函数结束后会被销毁。返回它的引用会产生 dangling reference。
+
+正确方向：
+
+```cpp
+std::unordered_set<std::string> get_applicants(const std::string& filename)
+```
+
+直接按值返回。现代 C++ 会通过返回值优化和 move 降低复制成本。
+
+2. Part 1 不应该提前筛选 initials
+
+一开始容易把 `get_applicants` 写成只保存和自己首字母相同的人：
+
+```cpp
+if (name[0] == kYourName[0]) {
+  names.insert(name);
+}
+```
+
+但 README 要求 Part 1 读取所有申请者。initials 筛选应该放在 Part 2 的 `find_matches`。
+
+3. `queue<const std::string*>` 里不能 push iterator
+
+错误写法：
+
+```cpp
+p.push(it);
+```
+
+`it` 的类型是 `std::unordered_set<std::string>::iterator`，但 queue 需要的是 `const std::string*`。
+
+正确写法：
+
+```cpp
+p.push(&(*it));
+```
+
+4. `get_match` 返回的是 `std::string`，不能直接返回指针
+
+错误方向：
+
+```cpp
+return matches.back();
+```
+
+`matches.back()` 的类型是 `const std::string*`，函数返回类型是 `std::string`。
+
+正确方向：
+
+```cpp
+return *matches.front();
+```
+
+或者根据自己的选择逻辑返回某个指针解引用后的字符串。
+
+5. 空匹配时字符串必须和题目一致
+
+题目和 autograder 期望：
+
+```text
+NO MATCHES FOUND.
+```
+
+最后有句号。
+
+### 运行方式
+
+```sh
+conda activate cs106l
+cd assignment2
+g++ -std=c++20 main.cpp -o main
+./main
+```
+
+`./main` 会执行程序并自动运行 autograder。
+
+---
+
+## Original Assignment README
+
 Due Friday, April 24th at 11:59PM
 
 ## Overview

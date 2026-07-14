@@ -14,7 +14,7 @@
 #include <string>
 #include <unordered_set>
 
-std::string kYourName = "STUDENT TODO"; // Don't forget to change this!
+std::string kYourName = "Pengju Yan"; // Don't forget to change this!
 
 /**
  * Takes in a file name and returns a set containing all of the applicant names as a set.
@@ -27,10 +27,32 @@ std::string kYourName = "STUDENT TODO"; // Don't forget to change this!
  * below it) to use a `std::unordered_set` instead. If you do so, make sure
  * to also change the corresponding functions in `utils.h`.
  */
-std::set<std::string> get_applicants(std::string filename) {
-  // STUDENT TODO: Implement this function.
+std::unordered_set<std::string> get_applicants(const std::string& filename) {
+  std::ifstream file(filename);
+  std::unordered_set<std::string> names;
+  std::string name;
+  while(getline(file, name)) {
+    if(!name.empty()) {
+      names.insert(name);
+    }
+  }
+  return names;
 }
 
+
+std::string get_initials(const std::string& name) {
+  std::string initials;
+  if(!name.empty()) {
+    initials += name[0];
+  }
+
+  size_t space_pos = name.find(' ');
+  if(space_pos != std::string::npos && space_pos + 1 < name.size()) {
+    initials+=name[space_pos + 1];
+  }
+
+  return initials;
+}
 /**
  * Takes in a set of student names by reference and returns a queue of names
  * that match the given student name.
@@ -39,8 +61,15 @@ std::set<std::string> get_applicants(std::string filename) {
  * @param students  The set of student names.
  * @return          A queue containing pointers to each matching name.
  */
-std::queue<const std::string*> find_matches(std::string name, std::set<std::string>& students) {
-  // STUDENT TODO: Implement this function.
+std::queue<const std::string*> find_matches(std::string name, std::unordered_set<std::string>& students) {
+  std::queue<const std::string*> p;
+  for(auto it = students.begin(); it != students.end(); ++it) {
+    if(get_initials(*it) == get_initials(name)) {
+      p.push(&(*it));
+    }
+  }
+
+  return p;
 }
 
 /**
@@ -54,7 +83,17 @@ std::queue<const std::string*> find_matches(std::string name, std::set<std::stri
  *                Will return "NO MATCHES FOUND." if `matches` is empty.
  */
 std::string get_match(std::queue<const std::string*>& matches) {
-  // STUDENT TODO: Implement this function.
+  if(matches.empty()) {
+    return "NO MATCHES FOUND.";
+  } 
+
+  size_t skip = matches.size() / 2;
+
+  for(size_t i = 0; i < skip; ++i) {
+    matches.pop();
+  }
+
+  return *matches.front();
 }
 
 /* #### Please don't remove this line! #### */

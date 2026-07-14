@@ -7,7 +7,7 @@ My implementation and notes for the CS106L 2026 Spring assignments.
 | Assignment | Status | Completed Date | Link |
 | --- | --- | --- | --- |
 | Assignment 1: SimpleEnroll | Completed | 2026-07-13 | [assignment1](assignment1/) |
-| Assignment 2 | Not started | - | [assignment2](assignment2/) |
+| Assignment 2: Marriage Pact | Completed | 2026-07-14 | [assignment2](assignment2/) |
 | Assignment 3 | Not started | - | [assignment3](assignment3/) |
 | Assignment 4 | Not started | - | [assignment4](assignment4/) |
 | Assignment 5 | Not started | - | [assignment5](assignment5/) |
@@ -30,4 +30,3 @@ g++ -std=c++20 main.cpp -o main
 ```
 
 Generated files such as executables and autograder virtual environments are ignored by Git.
-

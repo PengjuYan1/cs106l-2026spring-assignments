@@ -1,11 +1,16 @@
-Before submitting this file, make sure that there are no more TODO
-placeholders remaining in the file (and remove this comment too).
-
 Marriage Pact
 -------------
 
 Q1. It is your choice to use either an ordered or unordered set. In a few sentences, what are some of the tradeoffs between the two? Additionally, please give an example (that has not been shown in lecture) of a valid hash function that could be used to hash student names for an unordered set.
-A1. TODO
+A1. 我选择使用 std::unordered_set。std::set 会按照元素顺序存储，遍历结果稳定有序，但插入和查找通常是 O(log n)；std::unordered_set 基于哈希表，平均插入和查找是 O(1)，更适合这里只关心“是否存在”和遍历所有申请者、不关心输出顺序的场景。代价是 unordered_set 不保证遍历顺序，并且性能依赖哈希函数和负载因子，极端情况下哈希冲突很多时也可能退化。
+
+一个有效的学生姓名哈希函数可以是 polynomial rolling hash，例如从 0 开始，依次处理姓名中的每个字符：
+
+hash = hash * 131 + character
+
+这里 131 是一个常用的乘数。这个函数会把姓名的字符顺序也考虑进去，所以 "Alice Bob" 和 "Bob Alice" 通常会得到不同的哈希值。
 
 Q2. Note that we are saving pointers to names in the queue, not names themselves. Why might this be desired in this problem? What happens if the original set where the names are stored goes out of scope and the pointers are referenced?
-A2. TODO
+A2. 保存指针可以避免把 std::string 复制进 queue，queue 中只保存指向 set 中已有字符串的地址。这样更节省内存，也能体现本讲中 pointer 和 container 元素生命周期的关系。
+
+但是这些指针依赖原来的 set 仍然存在。如果保存名字的 set 已经离开作用域并被销毁，queue 里的指针就会变成 dangling pointers。之后再解引用这些指针是 undefined behavior，可能读到错误数据，也可能导致程序崩溃。
