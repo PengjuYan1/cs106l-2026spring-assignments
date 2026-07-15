@@ -6,6 +6,21 @@
 
 Due Sunday, May 31st at 11:59PM
 
+## Completion Notes
+
+Completed on 2026-07-15.
+
+本次作业实现了一个简化版 `cs106l::unique_ptr`，重点包括 RAII、禁止拷贝、支持移动语义、`operator*`、`operator->` 和 `operator bool`。在 `create_list` 中使用 `std::move` 将链表节点所有权逐步转移，避免复制 `unique_ptr`。
+
+实现过程中遇到的几个关键问题：
+
+- 构造函数中不能保留 `throw std::runtime_error("Not implemented...")`，否则对象会构造失败。
+- `operator->()` 应该返回 `_ptr`，不是 `&_ptr`；后者是 `T**`。
+- 析构函数应使用 `delete _ptr`，不是 `delete[] _ptr`，因为本作业只管理单个对象。
+- `unique_ptr` 的 copy constructor 和 copy assignment 必须 `= delete`，否则会出现多个指针拥有同一块内存的问题。
+- move assignment 前需要先 `delete _ptr`，释放当前对象原本拥有的资源，避免内存泄漏。
+- `create_list` 中 `node->next = std::move(head)` 和 `head = std::move(node)` 是所有权转移，不是复制。
+
 ## Overview
 
 In this assignment, you will implement a custom version of `unique_ptr` in order to gain some exposure to concepts like RAII and smart pointers that were introduced in lecture this week. In addition, you will exercise some of the skills we've seen throughout the course: templates, operator overloading, and move semantics.
@@ -15,6 +30,12 @@ There are three files you'll work with for this assignment:
 - `unique_ptr.h` - Contains all the code for your `unique_ptr` implementation.
 - `main.cpp` - Contains some code that uses your `unique_ptr`. You'll write one function here!
 - `short_answer.txt` - Contains a few short answer questions you'll answer as you work on the assignment.
+
+在本次作业中，你将实现一个自定义的unique_ptr版本，以接触本周讲座中介绍的RAII和智能指针等概念。此外，你还将运用课程中学习的一些技能：模板、运算符重载和移动语义。
+本作业涉及三个文件：
+unique_ptr.h - 包含你unique_ptr实现的所有代码。
+main.cpp - 包含使用你的unique_ptr的一些代码。你将在这里编写一个函数！
+short_answer.txt - 包含一些简答题，你需要在完成作业的过程中回答这些问题。
 
 ## Running your code
 
@@ -54,6 +75,8 @@ As you are following the instructions below, we recommend intermittently compili
 
 In the first part of the assignment, you will implement one of the smart pointers we discussed in Thursday's lecture: `unique_ptr`. The `unique_ptr` you will implement is a simpler version of the standard library's [`std::unique_ptr`](https://en.cppreference.com/w/cpp/memory/unique_ptr). Recall that a `unique_ptr` represents a pointer to dynamically allocated memory that is owned by a single (*unique*) variable. When that variable goes out of scope, it automatically cleans up the allocated memory that it owns by calling `delete`. This behaviour is known as RAII (resource acquisition is initialization). **For our purposes, you may assume that `unique_ptr` points to a single element of type T. You will not have to call `delete[]` at any point or handle pointers to dynamically allocated arrays.**
 
+在作业的第一部分，你将实现我们在周四讲座中讨论的智能指针之一：unique_ptr。你将实现的unique_ptr是标准库中std::unique_ptr的简化版本。回想一下，unique_ptr表示指向动态分配内存的指针，该内存由单个（唯一）变量拥有。当该变量超出作用域时，它会通过调用delete自动清理其拥有的已分配内存。这种行为被称为RAII（资源获取即初始化）。就我们的目的而言，你可以假设unique_ptr指向单个类型为T的元素。你不需要在任何地方调用delete[]，也不需要处理指向动态分配数组的指针。
+
 > [!IMPORTANT]  
 > ##### `short_answer.txt`  
 > **Q1:** List one or two benefits of using RAII to manage memory instead manually calling `new` and `delete`.
@@ -61,18 +84,25 @@ In the first part of the assignment, you will implement one of the smart pointer
 > [!NOTE]
 > While our `unique_ptr` will not support pointers to arrays, we could add this behaviour if we wanted to. For example, the C++ standard library `std::unique_ptr` uses a *template specialization* to implement different behaviour for array pointers. Such a template specialization might look like this:
 >
+> 虽然我们的unique_ptr不支持指向数组的指针，但如果我们想要，可以添加这种功能。例如，C++标准库中的std::unique_ptr使用模板特化来为数组指针实现不同的行为。这样的模板特化可能看起来像这样：
+>
 > ```cpp
 > template <typename T>
 > class unique_ptr<T[]>;
 > ```
 >
 > In effect, we would have two versions of `unique_ptr`: one for single elements and one for arrays of elements. Each version supports different operations; for example, the array version provides a subscript operator (`operator[]`) to deference elements in the array, while the single element version does not.
+>
+> 实际上，我们将有两种 unique_ptr 版本：一种用于单个元素，另一种用于元素数组。每个版本支持不同的操作；例如，数组版本提供下标运算符（operator[]）以访问数组中的元素，而单个元素版本则不提供。
 
 ### Implementing `unique_ptr` functionality
 
 Take a moment to scan over the provided code for `unique_ptr` in `unique_ptr.h`. We have provided the basic interface for a `unique_ptr`: you will implement this interface. Remember, a `unique_ptr` should look and behave like a regular pointer, supporting operations like dereferencing (`operator*`) and member access (`operator->`). Several of these methods have both `const` and non-`const` versions in order for our class to be fully const-correct.
 
 You will implement the basic pointer interface for a `unique_ptr` by implementing the following points. Each of these tasks should be relatively straightforward and can be completed by adding/changing 1-2 lines in `unique_ptr.h`:
+
+花一点时间扫描提供的unique_ptr.h中的unique_ptr代码。我们已为unique_ptr提供了基本接口：你将实现这个接口。记住，unique_ptr应该看起来并表现得像一个普通指针，支持诸如解引用（operator*）和成员访问（operator->）等操作。为了使我们的类完全符合const正确性，其中一些方法既有const版本也有非const版本。
+你将通过实现以下几点来为unique_ptr实现基本指针接口。每个任务都相对简单，可以通过在unique_ptr.h中添加或修改1-2行代码来完成。
 
 * The `private` section of `unique_ptr`
 * `unique_ptr(T* ptr)` (constructor)
@@ -86,6 +116,8 @@ You will implement the basic pointer interface for a `unique_ptr` by implementin
 ### Implementing RAII
 
 At this point, our `unique_ptr` will behave as if it were a raw pointer, but it will not actually do any automatic memory management such as deallocating memory when a `unique_ptr` variable goes out of scope. Add to that, our pointer is not *unique*: multiple copies of it (all pointing to the same memory) can be made indiscriminantly. For example, let's assume that our `unique_ptr` properly cleans up its data when it goes out of scope. Consider the following code block:
+
+我们的unique_ptr的行为将如同原始指针一般，但它实际上不会执行任何自动内存管理操作，例如当unique_ptr变量超出作用域时释放内存。此外，我们的指针并非唯一：可以随意创建它的多个副本（所有副本均指向同一块内存）。例如，假设我们的unique_ptr在超出作用域时能正确清理其数据。请考虑以下代码块：
 
 ```cpp
 int main() 
@@ -111,6 +143,10 @@ On the other hand, we should still be able to **move** a `unique_ptr`. Recall th
 
 In order to achieve these goals — automatic deallocation of memory, no copying, and move semantics — we must implement some special member functions on the `unique_ptr` class. **Specifically, implement the following SMFs:**
 
+由于ptr1和ptr2指向同一块内存，当ptr2超出作用域时，它会将ptr1的数据一同带走！因此，*ptr1属于未定义行为。
+另一方面，我们仍然应该能够移动unique_ptr。回想一下，移动语义允许我们在不进行昂贵复制的情况下获取对象资源的所有权。移动unique指针是有效的，因为它保留了指针的唯一性——在任何时刻，我们仍然只有一块指向底层内存的指针。我们只需改变哪个（哪个变量）拥有那块内存。
+为了实现这些目标——自动释放内存、禁止复制以及支持移动语义——我们必须在unique_ptr类中实现一些特殊成员函数。具体来说，需要实现以下特殊成员函数：
+
 * `~unique_ptr()`: Deallocates the pointer's memory
 * `unique_ptr(const unique_ptr& other)`: Copies a unique pointer. Should be deleted.
 * `unique_ptr& operator=(const unique_ptr& other)`: Copy assigns a unique pointer. Should be deleted.
@@ -126,6 +162,8 @@ After implementing the above functions, you should be passing all of the autogra
 ## Part 2: Using `unique_ptr`
 
 Now that we have a `unique_ptr` implementation, let's use it! Take a look at `main.cpp`. We have given you a complete implementation of a singly-linked list (`ListNode`) that utilizes `unique_ptr` to ensure that all nodes in the list get deallocated properly. For example, this code produces the following output:
+
+既然我们已经有了unique_ptr的实现，就来使用它吧！看看main.cpp。我们为你提供了一个单链表（ListNode）的完整实现，该实现利用unique_ptr确保列表中的所有节点都能被正确释放。例如，这段代码会产生以下输出：
 
 ```cpp
 int main()

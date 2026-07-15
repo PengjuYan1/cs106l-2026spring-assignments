@@ -12,7 +12,7 @@ My implementation and notes for the CS106L 2026 Spring assignments.
 | Assignment 4: Ispell | Completed | 2026-07-15 | [assignment4](assignment4/) |
 | Assignment 5: Treebook | Completed | 2026-07-15 | [assignment5](assignment5/) |
 | Assignment 6: Explore Courses | Completed | 2026-07-15 | [assignment6](assignment6/) |
-| Assignment 7 | Not started | - | [assignment7](assignment7/) |
+| Assignment 7: Unique Pointer | Completed | 2026-07-15 | [assignment7](assignment7/) |
 
 ## Environment
 
