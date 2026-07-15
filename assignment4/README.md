@@ -5,6 +5,673 @@
 
 # Assignment 4: Ispell
 
+## 完成记录
+
+完成日期：2026-07-15
+
+本次实现集中在 `spellcheck.cpp`：
+
+```text
+tokenize:
+    使用 find_all 找出 whitespace iterator。
+    使用二元 std::transform 把相邻 iterator 转成 Token。
+    使用 std::inserter 把 Token 插入 Corpus，也就是 std::set<Token>。
+    使用 std::erase_if 删除 content 为空的 Token。
+
+spellcheck:
+    使用 std::ranges::views::filter 找出 dictionary 中不存在的 Token。
+    使用 std::ranges::views::transform 把 Token 转成 Misspelling。
+    在 transform 内部再次使用 views::filter 找出 levenshtein distance 为 1 的 suggestions。
+    再用 filter 删除 suggestions 为空的 Misspelling。
+```
+
+实现过程中容易出错的点：
+
+```text
+1. std::transform 的二元版本没有第二个 range 的 end，循环次数由第一个 range 决定。
+2. tokenize 中最后要 return tokens，而不是 return Corpus()。
+3. Token 构造函数需要原始 source，因此 lambda 要按引用捕获 source。
+4. Corpus 是 std::set<Token>，没有 push_back，所以输出 iterator 要用 std::inserter。
+5. spellcheck 不能只找不在 dictionary 的词，还要过滤掉没有 suggestions 的 Misspelling。
+6. rv 是 namespace alias，要写 namespace rv = std::ranges::views;，不能写 using rv = ...。
+```
+
+验证结果：
+
+```text
+tokenize passed
+spellcheck passed
+Spellcheck matched all example outputs
+```
+
+## 中文翻译
+
+截止时间：5 月 8 日星期五 23:59
+
+### 概览
+
+我们已经讨论了 STL 的核心组成部分：containers、iterators、functors、algorithms，以及支撑这些内容的关键机制 templates。这个作业会把这些内容综合起来使用。
+
+本次作业中，你要实现 [Ispell](https://en.wikipedia.org/wiki/Ispell) 的核心逻辑。Ispell 是一个老式 Unix 风格的拼写检查器。你需要使用 `<algorithm>` 头文件中的传统 STL 算法，以及新的 C++ ranges library。
+
+你要写的代码都在：
+
+```text
+spellcheck.cpp
+```
+
+完成后，你会得到一个能在终端中运行的 spell checker。
+
+注意：这个 handout 看起来很长，但实际需要写的代码不多。文档写得详细，是为了让实现更直接。如果有困惑，可以回顾 lecture / Ed / OH。课程也会在 05/05 讲解 `tokenize`，帮助你开始这个作业。
+
+### 运行方式
+
+进入 `assignment4/` 目录后编译：
+
+```sh
+g++ -std=c++20 main.cpp spellcheck.cpp -o main
+```
+
+运行：
+
+```sh
+./main
+```
+
+这会执行 `main.cpp` 中的 `main` 函数。
+
+建议你实现过程中经常编译并运行 autograder，确认方向正确。
+
+Windows 下可能需要：
+
+```sh
+g++ -static-libstdc++ -std=c++20 main.cpp spellcheck.cpp -o main
+```
+
+如果生成的是 `main.exe`，运行：
+
+```sh
+./main.exe
+```
+
+### 构建 Ispell
+
+经典 Unix 程序 Ispell 的工作方式：
+
+1. 先把包含常见英文单词的 dictionary 加载到内存。
+2. 如果一个单词不在 dictionary 中，就认为它拼错了。
+3. 对每个拼错的单词，使用 Damerau-Levenshtein distance 找建议词。
+
+Damerau-Levenshtein distance 大致表示：把一个单词变成另一个单词需要多少次编辑。一次编辑可以是：
+
+```text
+添加一个字母
+删除一个字母
+替换一个字母
+交换两个相邻字母
+```
+
+如果一个拼错单词和 dictionary 中某个单词的 Damerau-Levenshtein distance 正好是 `1`，那么这个 dictionary 单词会被加入 suggestions。
+
+例如：
+
+```text
+mispelled -> misspelled
+```
+
+通常一个拼写错误只差一个小改动。
+
+本作业已经提供了 spellchecker 的基础设施，包括 Damerau-Levenshtein 函数实现。你需要实现两个核心算法：
+
+```cpp
+Corpus tokenize(std::string& input);
+std::set<Misspelling> spellcheck(const Corpus& source, const Dictionary& dictionary);
+```
+
+具体来说：
+
+```text
+tokenize:
+    把输入字符串拆成 Token 集合。
+
+spellcheck:
+    根据 tokenized input 和 dictionary 找出拼写错误，并生成建议词。
+```
+
+额外限制：
+
+```text
+不能在你写的代码中使用 for / while loops。
+```
+
+你必须用 STL 完成：
+
+```text
+tokenize 使用传统 STL algorithms。
+spellcheck 使用 C++ ranges library。
+```
+
+这个作业会练习：
+
+```text
+algorithms
+lambda functions
+iterators
+output iterators
+ranges / views
+sets
+unordered_sets
+```
+
+---
+
+## `tokenize`
+
+接口：
+
+```cpp
+struct Token {
+  std::string content;
+  size_t src_offset;
+};
+
+using Corpus = std::set<Token>;
+
+Corpus tokenize(std::string& input);
+```
+
+`tokenize` 接收一个输入字符串，并把它拆成一组 `Token` 对象。
+
+`Token` 表示大文本中的一段内容，概念上就是一个单词。在代码中，它包含：
+
+```text
+content:
+    token 的内容
+
+src_offset:
+    token 在原始输入字符串中的起始下标
+```
+
+`Corpus` 是：
+
+```cpp
+using Corpus = std::set<Token>;
+```
+
+也就是 `std::set<Token>` 的类型别名。
+
+### token 的定义
+
+token 被 whitespace 或输入边界包围。
+
+例如：
+
+```text
+"history will absolve me"
+```
+
+包含四个 token：
+
+```text
+{ content: "history", src_offset: 0 }
+{ content: "will",    src_offset: 8 }
+{ content: "absolve", src_offset: 13 }
+{ content: "me",      src_offset: 21 }
+```
+
+### tokenize 的整体策略
+
+不能使用 for / while，所以要用 STL algorithms。
+
+高层步骤：
+
+```text
+1. 找出所有指向空白字符的 iterator。
+2. 在相邻空白 iterator 之间生成 token。
+3. 删除空 token。
+```
+
+### Step One：找出所有 whitespace iterator
+
+如果能拿到所有指向 whitespace 的 iterator，那么任意两个相邻 whitespace iterator 之间的字符范围，就可以看作一个 token。
+
+作业提供了 helper：
+
+```cpp
+template <typename Iterator, typename UnaryPred>
+std::vector<Iterator> find_all(Iterator begin, Iterator end, UnaryPred pred);
+```
+
+它返回 `[begin, end)` 中所有满足 `pred` 的 iterator。
+
+注意：返回的 vector 还会包含边界 iterator：
+
+```text
+begin
+end
+```
+
+返回的 iterator 保证按顺序排列。
+
+要找 whitespace，可以用：
+
+```cpp
+std::isspace
+```
+
+注意 README 特别提醒：作为 predicate 传入时，要写：
+
+```cpp
+std::isspace
+```
+
+有时也可以看到：
+
+```cpp
+::isspace
+```
+
+这是让 C++ 在 global namespace 中找 `isspace`。
+
+### Step Two：在相邻 whitespace iterator 之间生成 Token
+
+拿到 whitespace iterators 之后，可以把相邻两个 iterator 之间的范围视作一个 token。
+
+例如：
+
+```text
+"history will absolve me"
+ ▲      ▲    ▲       ▲  ▲
+ ├──────┼────┼───────┼──┤
+ │  t1  │ t2 │   t3  │t4│
+```
+
+箭头表示 `find_all` 返回的 iterator。
+
+你不需要手动 trim token，因为 `Token` 的构造函数会处理边缘的 whitespace 和 punctuation：
+
+```cpp
+template <typename It>
+Token(std::string& source, It begin, It end);
+```
+
+现在需要对每一对相邻 iterator 调用这个构造函数。
+
+这里使用 `std::transform` 的二元版本：
+
+```cpp
+template <class InputIt1, class InputIt2, class OutputIt, class BinaryOp>
+OutputIt std::transform(InputIt1 first1, InputIt1 last1, InputIt2 first2,
+                        OutputIt d_first, BinaryOp binary_op);
+```
+
+它会从两个输入 range 中分别取元素，传给 `binary_op`，并把结果写到输出 iterator。
+
+你需要写一个 lambda，大概逻辑是：
+
+```cpp
+[&source](auto it1, auto it2) {
+    return Token{source, it1, it2};
+}
+```
+
+非常重要：
+
+```text
+source 必须按引用捕获。
+```
+
+也就是：
+
+```cpp
+[&source]
+```
+
+或：
+
+```cpp
+[&]
+```
+
+如果不按引用捕获，`Token` 构造可能无法正常工作。
+
+输出位置要用 `std::inserter`，因为目标是 `std::set<Token>`：
+
+```cpp
+std::set<Token> tokens;
+std::inserter(tokens, tokens.end())
+```
+
+`std::inserter` 返回一个 output iterator。算法往这个 iterator 写入时，它内部会把元素插入到对应容器。
+
+输入 range 的选择要稍微聪明一点：你要让 `binary_op` 接收到“相邻的两个 whitespace iterator”。提示是：
+
+```text
+std::transform 的两个输入 range 可以重叠。
+```
+
+也就是说，可以让第一个 range 从第 0 个 iterator 开始，第二个 range 从第 1 个 iterator 开始。
+
+### Step Three：删除空 token
+
+多个连续 whitespace 可能产生空 token。
+
+可以用：
+
+```cpp
+std::erase_if
+```
+
+接口：
+
+```cpp
+template <class Key, class Compare, class Alloc, class Pred>
+std::set<Key, Compare, Alloc>::size_type erase_if(std::set<Key, Compare, Alloc>& c, Pred pred);
+```
+
+传入一个 lambda，检查 token 是否为空：
+
+```cpp
+[](const Token& token) {
+    return token.content.empty();
+}
+```
+
+最后返回 `tokens`。
+
+完成 `tokenize` 后，运行：
+
+```sh
+./main "hello wrld"
+```
+
+应该能看到类似：
+
+```text
+Loading dictionary... loaded 464811 words.
+Tokenizing input... got 2 tokens.
+```
+
+此时 `"wrld"` 还不会被报告为拼写错误，因为 `spellcheck` 还没实现。
+
+---
+
+## `spellcheck`
+
+接口：
+
+```cpp
+struct Misspelling {
+  Token token;
+  std::set<std::string> suggestions;
+};
+
+using Dictionary = std::unordered_set<std::string>;
+
+std::set<Misspelling> spellcheck(const Corpus& source, const Dictionary& dictionary);
+```
+
+`spellcheck` 接收：
+
+```text
+source:
+    tokenize 后得到的 Corpus
+
+dictionary:
+    所有合法英文单词组成的 unordered_set
+```
+
+返回：
+
+```cpp
+std::set<Misspelling>
+```
+
+每个 `Misspelling` 表示：
+
+```text
+哪个 token 拼错了
+有哪些建议替换词
+```
+
+算法步骤：
+
+```text
+1. 跳过已经拼写正确的词。
+2. 对拼错的词，在 dictionary 中找 one-edit-away 的词。
+3. 删除没有 suggestions 的 Misspelling。
+```
+
+这部分要使用：
+
+```cpp
+std::ranges::views
+```
+
+通常会起别名：
+
+```cpp
+namespace rv = std::ranges::views;
+```
+
+### Step One：跳过已经正确拼写的词
+
+如果单词在 dictionary 中，就认为拼写正确：
+
+```cpp
+dictionary.contains("world") // true
+dictionary.contains("wrld")  // false
+```
+
+我们只关心拼错的词，所以要用：
+
+```cpp
+rv::filter
+```
+
+两种写法：
+
+```cpp
+auto view = std::ranges::views::filter(source, predicate);
+```
+
+或者 pipeline 风格：
+
+```cpp
+auto view = source | rv::filter(predicate);
+```
+
+predicate 应该接收一个 `Token`，如果 token 拼错就返回 `true`。
+
+因为要访问 `dictionary`，lambda 需要捕获它。这里应该按引用捕获，避免复制整个 dictionary：
+
+```cpp
+[&dictionary](const Token& token) {
+    return !dictionary.contains(token.content);
+}
+```
+
+### Step Two：为每个 misspelled token 生成 Misspelling
+
+现在 view 中只剩拼错的 token。
+
+接下来要用：
+
+```cpp
+rv::transform
+```
+
+把每个 `Token` 转成 `Misspelling`。
+
+整体 pipeline 类似：
+
+```cpp
+namespace rv = std::ranges::views;
+
+auto view = source
+    | rv::filter(/* 找拼错 token */)
+    | rv::transform(/* Token -> Misspelling */);
+```
+
+在 transform 的 lambda 里：
+
+1. 遍历 dictionary。
+2. 找出和 `token.content` 的 Damerau-Levenshtein distance 等于 `1` 的词。
+3. 把这些词组成 `std::set<std::string> suggestions`。
+4. 返回：
+
+```cpp
+Misspelling{token, suggestions}
+```
+
+作业提供：
+
+```cpp
+size_t levenshtein(const std::string& a, const std::string& b);
+```
+
+它返回两个字符串之间的 Damerau-Levenshtein distance。
+
+找建议词时要使用嵌套的 `rv::filter`：
+
+```cpp
+auto suggestions_view = dictionary
+    | rv::filter([&token](const std::string& word) {
+        return levenshtein(token.content, word) == 1;
+    });
+```
+
+然后把 view materialize 成 set：
+
+```cpp
+std::set<std::string> suggestions(
+    suggestions_view.begin(),
+    suggestions_view.end()
+);
+```
+
+注意：不要用：
+
+```cpp
+std::ranges::to<std::set<Misspelling>>()
+```
+
+原因：
+
+```text
+std::ranges::to 是 C++23 才引入的。
+本作业要求使用 C++20。
+```
+
+所以要用 set 的 iterator constructor。
+
+### Step Three：删除没有 suggestions 的 Misspelling
+
+有些乱码词肯定拼错，但 dictionary 里没有任何 one-edit-away 的建议词。
+
+例如：
+
+```text
+adskadnfknfs
+```
+
+这种 `Misspelling` 的 `suggestions` 是空的。
+
+要再用一次：
+
+```cpp
+rv::filter
+```
+
+保留有 suggestions 的项：
+
+```cpp
+[](const Misspelling& misspelling) {
+    return !misspelling.suggestions.empty();
+}
+```
+
+最后把 view materialize 成：
+
+```cpp
+std::set<Misspelling>
+```
+
+同样使用 iterator constructor：
+
+```cpp
+std::set<Misspelling> result(view.begin(), view.end());
+return result;
+```
+
+### 测试
+
+实现完成后重新编译：
+
+```sh
+g++ -std=c++20 main.cpp spellcheck.cpp -o main
+```
+
+运行：
+
+```sh
+./main "This string is mispelled"
+```
+
+应该看到拼写建议。
+
+也可以检查 examples：
+
+```sh
+./main --stdin < "examples/(marquez).txt"
+```
+
+PowerShell 用户：
+
+```sh
+Get-Content "examples/(marquez).txt" | ./main --stdin
+```
+
+### 程序选项
+
+```text
+./main [--dict dict_path] [--stdin] [--unstyled] [--profile] text
+
+--dict dict_path  设置 dictionary 位置，默认 words.txt
+--stdin           从 stdin 读取，可以从文件 pipe 输入
+--unstyled        输出不加颜色
+--profile         打印 tokenize / spellcheck 用时
+text              要检查的文本，如果不用 stdin
+```
+
+如果想挑战性能，可以使用：
+
+```sh
+./main --profile ...
+```
+
+虽然本作业用的是 brute force 方法，要在约 50 万单词中查找建议词，但仍然运行得比较快。优化性能是可选挑战。
+
+### 提交
+
+完整测试：
+
+```sh
+./main
+```
+
+如果 autograder 全部通过，就可以提交。
+
+正式提交内容只有：
+
+```text
+spellcheck.cpp
+```
+
+---
+
+## Original Assignment README
+
 Due Friday, May 8th at 11:59PM
 
 ## Overview
@@ -388,8 +1055,6 @@ Your deliverable should be:
 * `spellcheck.cpp`
 
 You may resubmit as many times as you'd like before the deadline.
-
-
 
 
 
