@@ -1,5 +1,44 @@
 # Assignment 6: Explore Courses
 
+## 完成记录
+
+完成日期：2026-07-15
+
+本次实现集中在 `main.cpp`：
+
+```text
+Part 0:
+    include <optional>。
+
+Part 1:
+    将 find_course 的返回类型改为 std::optional<Course>。
+    使用 std::find_if 在 CourseDatabase::courses 中按 title 查找课程。
+    找到时返回 Course，没找到时返回 std::nullopt。
+
+Part 2:
+    使用 std::optional 的 transform 把 Course 转成输出字符串。
+    使用 or_else 为没有找到课程的情况提供 fallback。
+    最后使用 value() 得到 std::string output。
+```
+
+实现过程中容易出错的点：
+
+```text
+1. FillMeIn 是占位类型，要替换成 std::optional<Course>。
+2. std::nullopt 表示 optional 没有值，不是 nullptr。
+3. lambda 捕获列表不能直接写 const；如果需要 const 引用，让外部变量本身是 const。
+4. lambda 的 -> std::optional<std::string> 是显式返回类型，不是类型转换。
+5. 输出格式必须精确为 Found course: <title>,<units>,<quarter>。
+6. 本作业需要 C++23，因为 optional 的 transform / or_else 是 C++23 接口。
+```
+
+验证结果：
+
+```text
+Present Courses passed
+Missing Courses passed
+```
+
 Due Friday, May 22nd at 11:59PM
 
 ## Overview
