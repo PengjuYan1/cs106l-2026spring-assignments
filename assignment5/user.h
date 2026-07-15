@@ -14,11 +14,15 @@ public:
   std::string get_name() const;
   size_t size() const;
   void set_friend(size_t index, const std::string& name);
+  friend std::ostream& operator<<(std::ostream& out, const User& other);
+  ~User();
+  User(const User& other);
+  User& operator+=(User& rhs);
+  bool operator<(const User& rhs) const;
+  User& operator=(const User& other);
 
-  /** 
-   * STUDENT TODO:
-   * Your custom operators and special member functions will go here!
-   */
+  User(User&& other) = delete;
+  User& operator=(User&& other) = delete;
 
 private:
   std::string _name;

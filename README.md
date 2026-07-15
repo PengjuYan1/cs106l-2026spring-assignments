@@ -10,7 +10,7 @@ My implementation and notes for the CS106L 2026 Spring assignments.
 | Assignment 2: Marriage Pact | Completed | 2026-07-14 | [assignment2](assignment2/) |
 | Assignment 3: Make a Class | Completed | 2026-07-14 | [assignment3](assignment3/) |
 | Assignment 4: Ispell | Completed | 2026-07-15 | [assignment4](assignment4/) |
-| Assignment 5 | Not started | - | [assignment5](assignment5/) |
+| Assignment 5: Treebook | Completed | 2026-07-15 | [assignment5](assignment5/) |
 | Assignment 6 | Not started | - | [assignment6](assignment6/) |
 | Assignment 7 | Not started | - | [assignment7](assignment7/) |
 

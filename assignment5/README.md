@@ -4,6 +4,52 @@
 
 # Assignment 5: Treebook
 
+## 完成记录
+
+完成日期：2026-07-15
+
+本次实现集中在 `user.h` 和 `user.cpp`：
+
+```text
+Part 1:
+    使用 friend non-member operator<< 打印 User。
+
+Part 2:
+    实现 destructor，释放 _friends 动态数组。
+    实现 copy constructor，深拷贝 _friends。
+    实现 copy assignment operator，处理 self-assignment、旧资源释放和深拷贝。
+    删除 move constructor 和 move assignment operator。
+
+Part 3:
+    实现 operator+=，让两个 User 互相加入好友列表。
+    实现 operator<，按 _name 字典序比较，支持 std::set<User>。
+```
+
+实现过程中容易出错的点：
+
+```text
+1. friend operator<< 是非成员函数，定义时不能写 User::operator<<。
+2. operator<< 不应该输出换行，应该返回 std::ostream&。
+3. destructor 中只需要 delete[] _friends，不需要重置普通成员。
+4. copy constructor 本身就在构造当前新对象，不需要在函数体里再创建一个 User。
+5. copy assignment 不能直接复制 _friends 指针，否则会 shallow copy 和 double free。
+6. delete[] data 释放的是指针指向的堆内存，不是销毁指针变量本身。
+7. A5 要求 move constructor / move assignment 使用 = delete。
+```
+
+验证结果：
+
+```text
+operator<< passed
+destructor passed
+copy constructor passed
+copy assignment passed
+move constructor deletion passed
+move assignment deletion passed
+operator+= passed
+operator< passed
+```
+
 Due Friday, May 15th at 11:59PM
 
 ## Overview
